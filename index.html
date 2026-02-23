@@ -1,9 +1,9 @@
-```html
 <!DOCTYPE html>
 <html lang="he">
 <head>
 <meta charset="UTF-8">
 <title>ספריית הספרים שלי - מסונכרנת ומאובטחת</title>
+
 <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
 
@@ -98,16 +98,18 @@
 
 <script>
 // --- הגדרות FIREBASE ---
+// כאן את צריכה להדביק את הנתונים מה-Firebase Console שלך
 const firebaseConfig = {
-    apiKey: "YOUR_API_KEY",
-    authDomain: "YOUR_PROJECT.firebaseapp.com",
-    databaseURL: "https://YOUR_PROJECT.firebaseio.com",
-    projectId: "YOUR_PROJECT",
-    storageBucket: "YOUR_PROJECT.appspot.com",
-    messagingSenderId: "...",
-    appId: "..."
+  apiKey: "AIzaSyBV8IRQv7R4wxxxmZu5w0AnOSD9yBczhuo",
+  authDomain: "mylibrary-49b75.firebaseapp.com",
+  databaseURL: "https://mylibrary-49b75-default-rtdb.firebaseio.com", // <-- השורה הזו הייתה חסרה
+  projectId: "mylibrary-49b75",
+  storageBucket: "mylibrary-49b75.firebasestorage.app",
+  messagingSenderId: "577678012600",
+  appId: "1:577678012600:web:a7342a1803f309eab2c44d",
+  measurementId: "G-QPW9MWSDFP"
 };
-
+// אתחול Firebase
 firebase.initializeApp(firebaseConfig);
 const database = firebase.database();
 
@@ -132,6 +134,7 @@ function unlock() {
 
 // סנכרון ושמירה
 function syncWithFirebase() {
+    // מאזין לשינויים ב-Firebase ומעדכן את האתר בזמן אמת
     database.ref('library').on('value', (snapshot) => {
         const data = snapshot.val();
         if (data) {
@@ -153,7 +156,7 @@ function saveAll() {
     });
 }
 
-// --- פונקציות ניהול (עם עדכון רפלקטיבי מיידי) ---
+// --- כל שאר הפונקציות שלך נשארו בדיוק אותו דבר ---
 
 function toggleDarkMode() { document.body.classList.toggle("dark"); }
 
@@ -172,7 +175,7 @@ function deleteTag(tag) {
     allKnownTags = allKnownTags.filter(t => t !== tag);
     books.forEach(b => { if (b.tags) b.tags = b.tags.filter(t => t !== tag); });
     saveAll();
-    updateTagManagerList(); populateTagDropdown(); renderBooks(); // עדכון מיידי
+    updateTagManagerList(); populateTagDropdown(); renderBooks(); 
 }
 
 function openCategoryManager() { document.getElementById("categoryModal").style.display = "flex"; updateCategoryManagerList(); }
@@ -189,13 +192,13 @@ function addNewCategory() {
     if (name && !categories.includes(name)) { 
         categories.push(name); document.getElementById("newCatName").value=""; 
         saveAll(); 
-        updateCategoryManagerList(); populateCategories(); renderBooks(); // עדכון מיידי
+        updateCategoryManagerList(); populateCategories(); renderBooks(); 
     }
 }
 function deleteCategory(name) {
     categories = categories.filter(c => c !== name); 
     saveAll(); 
-    updateCategoryManagerList(); populateCategories(); renderBooks(); // עדכון מיידי
+    updateCategoryManagerList(); populateCategories(); renderBooks(); 
 }
 
 function populateCategories() {
@@ -240,7 +243,7 @@ function finalizeAdd(data, type) {
     allKnownTags = Array.from(new Set([...allKnownTags, ...t]));
     saveAll(); 
     ["title", "link", "tags", "fileInput"].forEach(id => document.getElementById(id).value = "");
-    renderBooks(); populateTagDropdown(); // עדכון מיידי
+    renderBooks(); populateTagDropdown(); 
 }
 
 function renderBooks() {
@@ -300,7 +303,7 @@ window.saveEdit = () => {
     const b = books[editIndex]; b.title = document.getElementById("editTitle").value; b.link = document.getElementById("editLink").value; b.category = document.getElementById("editCategorySelect").value;
     const t = document.getElementById("editTags").value.split(",").map(i=>i.trim()).filter(i=>i);
     b.tags = t; allKnownTags = Array.from(new Set([...allKnownTags, ...t]));
-    saveAll(); closeEdit(); renderBooks(); populateTagDropdown(); // עדכון מיידי
+    saveAll(); closeEdit(); renderBooks(); populateTagDropdown(); 
 };
 window.closeEdit = () => document.getElementById("editModal").style.display = "none";
 
@@ -319,5 +322,3 @@ function closeFileViewer() { document.getElementById("viewFileModal").style.disp
 </script>
 </body>
 </html>
-
-```
