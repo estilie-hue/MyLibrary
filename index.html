@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="UTF-8">
+<title>ספריית הספרים שלי - מסונכרנת ומאובטחת</title>
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+
+<style>
+    /* העיצוב המקורי שלך ללא שינוי */
+    body { font-family:'Segoe UI',sans-serif; direction:rtl; background:linear-gradient(135deg,#ffe6f2,#e6f7ff,#fff9db); padding:20px; color:#444; transition:background 0.3s,color 0.3s;}
+    body.dark {background:#1f1f2b; color:#eee;}
+    h1 {text-align:center; color:#ff6fb0; font-size:32px; margin-bottom:25px;}
+    .top-bar {display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:center; margin-bottom:15px; background: rgba(255,255,255,0.6); padding: 15px; border-radius: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);}
+    body.dark .top-bar { background: rgba(43, 43, 58, 0.8); }
+    .btn { background:#cdefff; padding:10px 16px; border-radius:20px; cursor:pointer; border:none; font-weight:bold; transition: 0.2s; }
+    .btn:hover { background:#b7e7ff; transform: scale(1.05); }
+    .btn-pink { background: #ffcce0; color: #d63384; }
+    .btn-pink:hover { background: #ffb3d1; }
+    .modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); justify-content:center; align-items:center; z-index:1000; }
+    .modal-box { background:white; padding:25px; border-radius:20px; width:400px; max-height: 80vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+    body.dark .modal-box { background:#2b2b3a; color:#eee; }
+    .modal-viewer { width: 90%; height: 90%; max-width: 1200px; display: flex; flex-direction: column; }
+    #fileViewerFrame { width: 100%; flex-grow: 1; border: none; border-radius: 10px; }
+    .category-management-list { list-style: none; padding: 0; margin-top: 15px; }
+    .category-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee; }
+    body.dark .category-item { border-color: #444; }
+    .delete-btn { background: #ff4d4d; color: white; border: none; padding: 4px 8px; border-radius: 8px; cursor: pointer; font-size: 12px; }
+    .delete-btn:disabled { background: #ccc; cursor: not-allowed; }
+    .category-box { background:#ffffffdd; border-radius:18px; margin-bottom:25px; box-shadow:0 6px 14px rgba(0,0,0,0.08); overflow: hidden;}
+    .category-header { padding:12px 18px; color:#fff; font-size:20px; font-weight:bold; }
+    .book-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:18px; padding:15px; }
+    .book { background:#fff; padding:18px; border-radius:18px; box-shadow:0 4px 10px rgba(0,0,0,0.05); transition:0.2s; border-right: 5px solid #ff6fb0; }
+    body.dark .book { background:#3a3a4a; }
+    .book:hover { transform:translateY(-4px); }
+    .book h3 { margin-top: 0; margin-bottom: 10px; color: #ff6fb0; font-size: 1.2em; }
+    input, select, textarea { padding:8px; margin:4px 0; border-radius:10px; border:1px solid #ddd; width: 100%; box-sizing: border-box; }
+    .top-bar input, .top-bar select { width: auto; }
+    .tag-dropdown { position:relative; display:inline-block; }
+    .tag-dropdown-content { display:none; position:absolute; background:#fff; min-width:180px; max-height:250px; overflow-y:auto; box-shadow:0 8px 16px rgba(0,0,0,0.1); z-index:100; border-radius:10px; padding:10px; border:1px solid #ccc; }
+    .tag-dropdown:hover .tag-dropdown-content { display:block; }
+    .tag-badge { background: #ff6fb0; color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-left: 4px; display: inline-block; margin-bottom: 4px; }
+
+    /* עיצוב מסך הגנה */
+    #lock-screen { position: fixed; inset: 0; background: #fdf2f8; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #main-wrapper { display: none; }
+</style>
+</head>
+<body>
+
+<div id="lock-screen">
+    <h2 style="color:#ff6fb0">🔐 כניסה לספרייה</h2>
+    <input type="password" id="passCode" placeholder="קוד גישה" style="width: 200px; text-align: center; border: 2px solid #ff6fb0;">
+    <button class="btn btn-pink" onclick="unlock()" style="margin-top: 15px;">כניסה</button>
+</div>
+
+<div id="main-wrapper">
+    <h1>📚 ספריית הספרים שלי</h1>
+
+    <div class="top-bar">
+        <button class="btn" onclick="toggleDarkMode()">🌓 מצב כהה/בהיר</button>
+        <button class="btn btn-pink" onclick="openCategoryManager()">⚙️ ניהול מחלקות</button>
+        <button class="btn btn-pink" onclick="openTagManager()">⚙️ ניהול תגיות</button>
+        
+        <select id="categoryFilter" onchange="renderBooks()">
+            <option value="">כל המחלקות</option>
+            <option value="favorites">★ מועדפים</option>
+            <option value="inProgress">⏳ בקריאה</option>
+        </select>
+
+        <input id="searchInput" placeholder="חיפוש חופשי..." oninput="renderBooks()">
+
+        <div class="tag-dropdown">
+            <button class="btn" id="tagFilterBtn">🔍 תגיות (0)</button>
+            <div class="tag-dropdown-content" id="tagDropdown"></div>
+        </div>
+    </div>
+
+    <div class="top-bar" style="background: rgba(255,111,176,0.1)">
+        <input id="title" placeholder="שם הספר" style="width: 150px;">
+        <input id="link" placeholder="קישור" style="width: 150px;">
+        <input type="file" id="fileInput" style="width: 180px;">
+        <input id="tags" placeholder="תגיות (מופרדות בפסיקים)" style="width: 150px;">
+        <select id="categorySelect" style="width: 150px;">
+            <option value="">בחר מחלקה...</option>
+        </select>
+        <button class="btn" onclick="addBook()">➕ הוסף ספר</button>
+    </div>
+
+    <div id="books"></div>
+</div>
+
+<div class="modal-bg" id="categoryModal"><div class="modal-box"><h3>ניהול מחלקות</h3><div style="display: flex; gap: 5px;"><input id="newCatName" placeholder="שם מחלקה חדשה"><button class="btn" onclick="addNewCategory()" style="width: 80px;">הוסף</button></div><ul class="category-management-list" id="categoryList"></ul><button class="btn" onclick="closeCategoryManager()" style="width: 100%; margin-top: 10px;">סגור</button></div></div>
+<div class="modal-bg" id="tagModal"><div class="modal-box"><h3>ניהול תגיות</h3><ul class="category-management-list" id="tagManagerList"></ul><button class="btn" onclick="closeTagManager()" style="width: 100%; margin-top: 10px;">סגור</button></div></div>
+<div class="modal-bg" id="editModal"><div class="modal-box"><h3>עריכת ספר</h3><input id="editTitle"><input id="editLink"><input id="editTags"><select id="editCategorySelect"></select><button class="btn" onclick="saveEdit()">💾 שמור שינויים</button><button class="btn" onclick="closeEdit()">ביטול</button></div></div>
+<div class="modal-bg" id="viewFileModal"><div class="modal-box modal-viewer"><div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;"><h3 id="viewFileTitle" style="margin: 0;">צפייה בקובץ</h3><button class="btn" onclick="closeFileViewer()">❌ סגור</button></div><div id="fileViewerContainer" style="flex-grow: 1; display: flex; flex-direction: column;"></div></div></div>
+
+<script>
+// --- הגדרות FIREBASE (מעודכנות בפרטים שלך) ---
+const firebaseConfig = {
+    apiKey: "AIzaSyBADAhi3RrwuLnUJgI9i58Fvmhly_VnqHA",
+    authDomain: "my-library-5afcd.firebaseapp.com",
+    databaseURL: "https://my-library-5afcd-default-rtdb.firebaseio.com",
+    projectId: "my-library-5afcd",
+    storageBucket: "my-library-5afcd.firebasestorage.app",
+    messagingSenderId: "437031491311",
+    appId: "1:437031491311:web:73b931e5f6a354041f6d1a"
+};
+
+firebase.initializeApp(firebaseConfig);
+const database = firebase.database();
+
+let books = [];
+let categories = ["כללי"];
+let allKnownTags = [];
+let selectedTags = [];
+let editIndex = null;
+const pastelColors = ["#ffb3c6","#a3d8ff","#b5e8c3","#ffe9a3","#d7b3ff","#9ee7e7","#ffc7a3"];
+
+// פונקציית הגנה
+function unlock() {
+    const code = document.getElementById("passCode").value;
+    if (code === "326547130") {
+        document.getElementById("lock-screen").style.display = "none";
+        document.getElementById("main-wrapper").style.display = "block";
+        syncWithFirebase();
+    } else {
+        alert("קוד שגוי");
+    }
+}
+
+// סנכרון ושמירה
+function syncWithFirebase() {
+    database.ref('library').on('value', (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+            books = data.books || [];
+            categories = data.categories || ["כללי"];
+            allKnownTags = data.allKnownTags || [];
+            populateCategories();
+            populateTagDropdown();
+            renderBooks();
+        }
+    });
+}
+
+function saveAll() {
+    database.ref('library').set({
+        books: books,
+        categories: categories,
+        allKnownTags: allKnownTags
+    });
+}
+
+// פונקציות ניהול
+function toggleDarkMode() { document.body.classList.toggle("dark"); }
+function openTagManager() { document.getElementById("tagModal").style.display = "flex"; updateTagManagerList(); }
+function closeTagManager() { document.getElementById("tagModal").style.display = "none"; }
+function updateTagManagerList() {
+    const list = document.getElementById("tagManagerList"); list.innerHTML = "";
+    const inUse = getInUseTags();
+    const merged = Array.from(new Set([...allKnownTags, ...inUse])).sort();
+    merged.forEach(tag => {
+        const count = books.filter(b => b.tags && b.tags.includes(tag)).length;
+        list.innerHTML += `<li class="category-item"><span>${tag} (${count})</span><button class="delete-btn" onclick="deleteTag('${tag}')">מחק</button></li>`;
+    });
+}
+function deleteTag(tag) {
+    allKnownTags = allKnownTags.filter(t => t !== tag);
+    books.forEach(b => { if (b.tags) b.tags = b.tags.filter(t => t !== tag); });
+    saveAll();
+}
+
+function openCategoryManager() { document.getElementById("categoryModal").style.display = "flex"; updateCategoryManagerList(); }
+function closeCategoryManager() { document.getElementById("categoryModal").style.display = "none"; }
+function updateCategoryManagerList() {
+    const list = document.getElementById("categoryList"); list.innerHTML = "";
+    categories.forEach(cat => {
+        const count = books.filter(b => b.category === cat).length;
+        list.innerHTML += `<li class="category-item"><span>${cat} (${count})</span><button class="delete-btn" ${count > 0 ? 'disabled' : ''} onclick="deleteCategory('${cat}')">מחק</button></li>`;
+    });
+}
+function addNewCategory() {
+    const name = document.getElementById("newCatName").value.trim();
+    if (name && !categories.includes(name)) { 
+        categories.push(name); document.getElementById("newCatName").value=""; 
+        saveAll(); 
+    }
+}
+function deleteCategory(name) { categories = categories.filter(c => c !== name); saveAll(); }
+
+function populateCategories() {
+    ["categoryFilter", "categorySelect", "editCategorySelect"].forEach(id => {
+        const el = document.getElementById(id); if(!el) return;
+        const current = el.value;
+        el.innerHTML = id === "categoryFilter" ? '<option value="">כל המחלקות</option><option value="favorites">★ מועדפים</option><option value="inProgress">⏳ בקריאה</option>' : '<option value="">בחר מחלקה...</option>';
+        categories.forEach(c => el.innerHTML += `<option value="${c}">${c}</option>`);
+        el.value = current;
+    });
+}
+
+function populateTagDropdown() {
+    allKnownTags = Array.from(new Set([...allKnownTags, ...getInUseTags()]));
+    const dropdown = document.getElementById("tagDropdown");
+    dropdown.innerHTML = `<button class="btn" style="width:100%; margin-bottom:10px; background:#ffd1d1; font-size:12px;" onclick="clearTagFilters()">🧹 נקה בחירה</button>`;
+    allKnownTags.sort().forEach(tag => {
+        const isChecked = selectedTags.includes(tag) ? "checked" : "";
+        dropdown.innerHTML += `<label style="display:block"><input type="checkbox" ${isChecked} onchange="toggleTagFilter('${tag}')"> ${tag}</label>`;
+    });
+    document.getElementById("tagFilterBtn").innerText = `תגיות (${selectedTags.length})`;
+}
+function toggleTagFilter(tag) {
+    selectedTags = selectedTags.includes(tag) ? selectedTags.filter(t => t !== tag) : [...selectedTags, tag];
+    populateTagDropdown(); renderBooks();
+}
+function clearTagFilters() { selectedTags = []; populateTagDropdown(); renderBooks(); }
+function getInUseTags() { const set = new Set(); books.forEach(b => { if(b.tags) b.tags.forEach(t => set.add(t)); }); return Array.from(set); }
+
+function addBook() {
+    const title = document.getElementById("title").value;
+    const cat = document.getElementById("categorySelect").value;
+    if (!title || !cat) return alert("חובה למלא שם ומחלקה");
+    const file = document.getElementById("fileInput").files[0];
+    if (file) {
+        const r = new FileReader(); r.onload = (e) => finalizeAdd(e.target.result, file.type); r.readAsDataURL(file);
+    } else { finalizeAdd(null, null); }
+}
+function finalizeAdd(data, type) {
+    const t = document.getElementById("tags").value.split(",").map(i=>i.trim()).filter(i=>i);
+    books.push({ title: document.getElementById("title").value, link: document.getElementById("link").value, tags: t, category: document.getElementById("categorySelect").value, fileData: data, fileType: type, favorite: false, inProgress: false, note: "" });
+    allKnownTags = Array.from(new Set([...allKnownTags, ...t]));
+    saveAll(); 
+    ["title", "link", "tags", "fileInput"].forEach(id => document.getElementById(id).value = "");
+}
+
+function renderBooks() {
+    const container = document.getElementById("books"); container.innerHTML = "";
+    const search = document.getElementById("searchInput").value.toLowerCase();
+    const catF = document.getElementById("categoryFilter").value;
+    let filtered = books.filter(b => {
+        const mS = b.title.toLowerCase().includes(search) || (b.tags && b.tags.some(t => t.toLowerCase().includes(search)));
+        const mT = selectedTags.length === 0 || selectedTags.every(t => b.tags && b.tags.includes(t));
+        let mC = true;
+        if (catF === "favorites") mC = b.favorite; else if (catF === "inProgress") mC = b.inProgress; else if (catF) mC = b.category === catF;
+        return mS && mT && mC;
+    });
+    if (!catF || catF === "favorites") renderSection(filtered.filter(b => b.favorite), "★ מועדפים", "#ff6fb0");
+    if (!catF || catF === "inProgress") renderSection(filtered.filter(b => b.inProgress), "⏳ בקריאה", "#ffcc00");
+    categories.forEach((cat, i) => {
+        if (catF && catF !== cat && !["favorites","inProgress"].includes(catF)) return;
+        renderSection(filtered.filter(b => b.category === cat), cat, pastelColors[i % pastelColors.length]);
+    });
+}
+
+function renderSection(sectionBooks, title, color) {
+    if (sectionBooks.length === 0) return;
+    const container = document.getElementById("books");
+    let html = `<div class="category-box"><div class="category-header" style="background:${color}">${title}</div><div class="book-grid">`;
+    sectionBooks.forEach(b => {
+        const idx = books.indexOf(b);
+        html += `<div class="book">
+            <h3>${b.title}</h3>
+            <div>${b.tags ? b.tags.map(t => `<span class=\"tag-badge\">${t}</span>`).join("") : ''}</div>
+            <div style="margin-top:10px; display:flex; gap:5px; flex-wrap:wrap;">
+                <button class="btn" onclick="toggleFavorite(${idx})">${b.favorite ? '★' : '☆'}</button>
+                <button class="btn" onclick="toggleInProgress(${idx})">${b.inProgress ? '⏳' : '▶'}</button>
+                <button class="btn" onclick="editBook(${idx})">✏️</button>
+                <button class="btn" style="background:#ffbaba" onclick="deleteBook(${idx})">🗑️</button>
+                ${b.link ? `<button class="btn" onclick="window.open('${b.link}')">🔗</button>` : ''}
+                ${b.fileData ? `<button class="btn btn-pink" onclick="viewBookFile(${idx})">📖 צפה</button>` : ''}
+            </div>
+            <textarea onchange="updateNote(${idx}, this.value)" placeholder="הערות...">${b.note || ''}</textarea>
+        </div>`;
+    });
+    container.innerHTML += html + `</div></div>`;
+}
+
+window.toggleFavorite = (i) => { books[i].favorite = !books[i].favorite; saveAll(); };
+window.toggleInProgress = (i) => { books[i].inProgress = !books[i].inProgress; saveAll(); };
+window.deleteBook = (i) => { if(confirm("למחוק?")) { books.splice(i,1); saveAll(); }};
+window.updateNote = (i, val) => { books[i].note = val; saveAll(); };
+
+window.editBook = (i) => {
+    editIndex = i; const b = books[i];
+    document.getElementById("editTitle").value = b.title; document.getElementById("editLink").value = b.link || "";
+    document.getElementById("editTags").value = b.tags ? b.tags.join(", ") : ""; document.getElementById("editCategorySelect").value = b.category;
+    document.getElementById("editModal").style.display = "flex";
+};
+window.saveEdit = () => {
+    const b = books[editIndex]; b.title = document.getElementById("editTitle").value; b.link = document.getElementById("editLink").value; b.category = document.getElementById("editCategorySelect").value;
+    const t = document.getElementById("editTags").value.split(",").map(i=>i.trim()).filter(i=>i);
+    b.tags = t; allKnownTags = Array.from(new Set([...allKnownTags, ...t]));
+    saveAll(); closeEdit(); 
+};
+window.closeEdit = () => document.getElementById("editModal").style.display = "none";
+
+function viewBookFile(idx) {
+    const book = books[idx]; const container = document.getElementById("fileViewerContainer");
+    document.getElementById("viewFileTitle").innerText = `צפייה: ${book.title}`;
+    container.innerHTML = "";
+    if (book.fileType?.includes("pdf") || book.fileType?.startsWith("image/")) {
+        const iframe = document.createElement("iframe"); iframe.id = "fileViewerFrame"; iframe.src = book.fileData; container.appendChild(iframe);
+    } else {
+        container.innerHTML = `<div style="text-align:center; padding:40px;"><p>הקובץ אינו נתמך לתצוגה ישירה.</p><a href="${book.fileData}" download="${book.title}" class="btn btn-pink">📥 הורד</a></div>`;
+    }
+    document.getElementById("viewFileModal").style.display = "flex";
+}
+function closeFileViewer() { document.getElementById("viewFileModal").style.display = "none"; }
+</script>
+</body>
+</html>
