@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="he">
 <head>
@@ -96,15 +97,15 @@
 <div class="modal-bg" id="viewFileModal"><div class="modal-box modal-viewer"><div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;"><h3 id="viewFileTitle" style="margin: 0;">צפייה בקובץ</h3><button class="btn" onclick="closeFileViewer()">❌ סגור</button></div><div id="fileViewerContainer" style="flex-grow: 1; display: flex; flex-direction: column;"></div></div></div>
 
 <script>
-// --- הגדרות FIREBASE (מעודכנות בפרטים שלך) ---
+// --- הגדרות FIREBASE ---
 const firebaseConfig = {
-    apiKey: "AIzaSyBADAhi3RrwuLnUJgI9i58Fvmhly_VnqHA",
-    authDomain: "my-library-5afcd.firebaseapp.com",
-    databaseURL: "https://my-library-5afcd-default-rtdb.firebaseio.com",
-    projectId: "my-library-5afcd",
-    storageBucket: "my-library-5afcd.firebasestorage.app",
-    messagingSenderId: "437031491311",
-    appId: "1:437031491311:web:73b931e5f6a354041f6d1a"
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    databaseURL: "https://YOUR_PROJECT.firebaseio.com",
+    projectId: "YOUR_PROJECT",
+    storageBucket: "YOUR_PROJECT.appspot.com",
+    messagingSenderId: "...",
+    appId: "..."
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -152,8 +153,10 @@ function saveAll() {
     });
 }
 
-// פונקציות ניהול
+// --- פונקציות ניהול (עם עדכון רפלקטיבי מיידי) ---
+
 function toggleDarkMode() { document.body.classList.toggle("dark"); }
+
 function openTagManager() { document.getElementById("tagModal").style.display = "flex"; updateTagManagerList(); }
 function closeTagManager() { document.getElementById("tagModal").style.display = "none"; }
 function updateTagManagerList() {
@@ -169,6 +172,7 @@ function deleteTag(tag) {
     allKnownTags = allKnownTags.filter(t => t !== tag);
     books.forEach(b => { if (b.tags) b.tags = b.tags.filter(t => t !== tag); });
     saveAll();
+    updateTagManagerList(); populateTagDropdown(); renderBooks(); // עדכון מיידי
 }
 
 function openCategoryManager() { document.getElementById("categoryModal").style.display = "flex"; updateCategoryManagerList(); }
@@ -185,9 +189,14 @@ function addNewCategory() {
     if (name && !categories.includes(name)) { 
         categories.push(name); document.getElementById("newCatName").value=""; 
         saveAll(); 
+        updateCategoryManagerList(); populateCategories(); renderBooks(); // עדכון מיידי
     }
 }
-function deleteCategory(name) { categories = categories.filter(c => c !== name); saveAll(); }
+function deleteCategory(name) {
+    categories = categories.filter(c => c !== name); 
+    saveAll(); 
+    updateCategoryManagerList(); populateCategories(); renderBooks(); // עדכון מיידי
+}
 
 function populateCategories() {
     ["categoryFilter", "categorySelect", "editCategorySelect"].forEach(id => {
@@ -231,6 +240,7 @@ function finalizeAdd(data, type) {
     allKnownTags = Array.from(new Set([...allKnownTags, ...t]));
     saveAll(); 
     ["title", "link", "tags", "fileInput"].forEach(id => document.getElementById(id).value = "");
+    renderBooks(); populateTagDropdown(); // עדכון מיידי
 }
 
 function renderBooks() {
@@ -260,7 +270,7 @@ function renderSection(sectionBooks, title, color) {
         const idx = books.indexOf(b);
         html += `<div class="book">
             <h3>${b.title}</h3>
-            <div>${b.tags ? b.tags.map(t => `<span class=\"tag-badge\">${t}</span>`).join("") : ''}</div>
+            <div>${b.tags ? b.tags.map(t => `<span class="tag-badge">${t}</span>`).join("") : ''}</div>
             <div style="margin-top:10px; display:flex; gap:5px; flex-wrap:wrap;">
                 <button class="btn" onclick="toggleFavorite(${idx})">${b.favorite ? '★' : '☆'}</button>
                 <button class="btn" onclick="toggleInProgress(${idx})">${b.inProgress ? '⏳' : '▶'}</button>
@@ -275,9 +285,9 @@ function renderSection(sectionBooks, title, color) {
     container.innerHTML += html + `</div></div>`;
 }
 
-window.toggleFavorite = (i) => { books[i].favorite = !books[i].favorite; saveAll(); };
-window.toggleInProgress = (i) => { books[i].inProgress = !books[i].inProgress; saveAll(); };
-window.deleteBook = (i) => { if(confirm("למחוק?")) { books.splice(i,1); saveAll(); }};
+window.toggleFavorite = (i) => { books[i].favorite = !books[i].favorite; saveAll(); renderBooks(); };
+window.toggleInProgress = (i) => { books[i].inProgress = !books[i].inProgress; saveAll(); renderBooks(); };
+window.deleteBook = (i) => { if(confirm("למחוק?")) { books.splice(i,1); saveAll(); renderBooks(); }};
 window.updateNote = (i, val) => { books[i].note = val; saveAll(); };
 
 window.editBook = (i) => {
@@ -290,7 +300,7 @@ window.saveEdit = () => {
     const b = books[editIndex]; b.title = document.getElementById("editTitle").value; b.link = document.getElementById("editLink").value; b.category = document.getElementById("editCategorySelect").value;
     const t = document.getElementById("editTags").value.split(",").map(i=>i.trim()).filter(i=>i);
     b.tags = t; allKnownTags = Array.from(new Set([...allKnownTags, ...t]));
-    saveAll(); closeEdit(); 
+    saveAll(); closeEdit(); renderBooks(); populateTagDropdown(); // עדכון מיידי
 };
 window.closeEdit = () => document.getElementById("editModal").style.display = "none";
 
@@ -309,3 +319,5 @@ function closeFileViewer() { document.getElementById("viewFileModal").style.disp
 </script>
 </body>
 </html>
+
+```
